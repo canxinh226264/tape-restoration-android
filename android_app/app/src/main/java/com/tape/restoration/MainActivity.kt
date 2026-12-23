@@ -237,8 +237,8 @@ class MainActivity : AppCompatActivity() {
     // ---- YOLO -----------------------------------------------------------------------------------
 
     private fun setUpEvaluatePage() = with(ui.evaluatePage) {
-        batchNote.text = "${model.repository.items.size} ảnh COCO có nhãn thật, ${model.repository.degradationTypes.size} loại suy thoái. " +
-            "Ảnh được khôi phục trước rồi mới đo."
+        batchNote.text = "${model.repository.items.size} ảnh từ các bộ dữ liệu thật, ${model.repository.degradationTypes.size} loại suy thoái. " +
+            "Nhãn là kết quả của YOLOv8x trên ảnh sạch. Ảnh được khôi phục trước rồi mới đo."
         batchDetectButton.setOnClickListener { model.evaluateAll(YoloTask.DETECT) }
         batchSegmentButton.setOnClickListener { model.evaluateAll(YoloTask.SEGMENT) }
         detectButton.setOnClickListener { model.evaluateCurrent(YoloTask.DETECT) }

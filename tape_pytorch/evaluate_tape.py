@@ -93,13 +93,12 @@ def mask_iou(m1: np.ndarray, m2: np.ndarray) -> float:
     return float(inter) / max(float(union), 1e-6)
 
 
-def rasterize_gt_mask(poly_norm: List[float], w: int, h: int) -> np.ndarray:
-    mask = np.zeros((h, w), dtype=np.uint8)
-    pts = np.array(poly_norm, dtype=np.float32).reshape(-1, 2)
-    pts[:, 0] *= w
-    pts[:, 1] *= h
-    cv2.fillPoly(mask, [np.round(pts).astype(np.int32)], 1)
-    return mask.astype(bool)
+def rasterize_gt_mask(poly_norm: List[float], w: int, h: int, zoom: int = 8) -> np.ndarray:
+    """A pixel belongs to the mask when its centre is inside the polygon, the rule of Android's Canvas in the app."""
+    canvas = np.zeros((h * zoom, w * zoom), dtype=np.uint8)
+    pts = np.array(poly_norm, dtype=np.float64).reshape(-1, 2) * [w * zoom, h * zoom]
+    cv2.fillPoly(canvas, [np.round(pts).astype(np.int32)], 1)
+    return canvas[zoom // 2 :: zoom, zoom // 2 :: zoom].astype(bool)
 
 
 def compute_coco_map(

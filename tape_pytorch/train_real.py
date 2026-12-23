@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from data.prepare_real import open_bank
+from data.prepare_real import open_bank, open_patches
 from models.losses import TAPELoss
 from models.plm import PriorLearningModule
 from models.tape_net import TAPENet, TAPENetConfig
@@ -40,10 +40,9 @@ CKPT = Path(__file__).resolve().parent / "checkpoints" / "real"
 
 
 class Batches:
-    """Reads random pairs from the memory-mapped banks in background threads."""
+    """Reads random pairs from the banks in background threads."""
 
     def __init__(self, per_task: int, seed: int, threads: int = 3):
-        self.banks = [[open_bank(f"{b}_train") for b in names] for names in TASKS.values()]
         self.per_task = per_task
         self.starved = 0  # steps that had to wait for the disk
         self.q: queue.Queue = queue.Queue(maxsize=12)
@@ -51,20 +50,21 @@ class Batches:
             threading.Thread(target=self._work, args=(np.random.default_rng([seed, k]),), daemon=True).start()
 
     def _work(self, rng):
+        banks = [[open_patches(f"{b}_train") for b in names] for names in TASKS.values()]
         while True:
             deg, clean = [], []
-            for task in self.banks:
+            for task in banks:
                 for _ in range(self.per_task):
                     d, c = task[int(rng.integers(len(task)))]
                     i = int(rng.integers(len(d)))
                     deg.append(d[i])
                     clean.append(c[i])
-            self.q.put((torch.from_numpy(np.stack(deg)).pin_memory(), torch.from_numpy(np.stack(clean)).pin_memory()))
+            # Not pinned: a batch is only 6 MB, and pinning in these threads once ran out of memory mid-run
+            self.q.put(torch.from_numpy(np.stack([np.stack(deg), np.stack(clean)])))
 
     def next(self, device):
         self.starved += self.q.empty()
-        deg, clean = self.q.get()
-        x = torch.stack([deg.to(device, non_blocking=True), clean.to(device, non_blocking=True)])
+        x = self.q.get().to(device)
         x = x.permute(0, 1, 4, 2, 3).float().div_(255.0)  # (2, B, 3, H, W)
         if torch.rand(()) < 0.5:
             x = x.flip(-1)

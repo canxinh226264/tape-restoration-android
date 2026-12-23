@@ -23,7 +23,7 @@ App có 3 phần:
 |---|---|
 | `android_app/` | Mã nguồn app (Kotlin, TensorFlow Lite), kèm các file `.tflite` trong `app/src/main/assets/models` |
 | `tape_pytorch/` | Mô hình PyTorch, huấn luyện, xuất TFLite, đánh giá |
-| `test_images/` | 15 ảnh test đi kèm app, ảnh sạch và nhãn |
+| `test_images/` | 25 ảnh test đi kèm app (5 ảnh mỗi loại), ảnh sạch và nhãn |
 
 ## Build app
 
@@ -41,32 +41,47 @@ Cần [uv](https://docs.astral.sh/uv/) và GPU NVIDIA để huấn luyện.
 ```
 cd tape_pytorch
 uv sync
-uv run python evaluate_tape.py        # PSNR và mAP của bản TFLite
-uv run python export_tflite.py --checkpoint checkpoints/tape_best.pt
+uv run python export_tflite.py        # checkpoints/real/best.pt -> TFLite
+uv run python evaluate_tape.py        # PSNR và mAP trên 25 ảnh của app
 ```
 
 `export_tflite.py` ghi vào `tape_pytorch/exported_models`. Chép các file đó vào
 `android_app/app/src/main/assets/models` để đưa vào app. `evaluate_tape.py` cũng đọc mô hình từ `exported_models`,
 nên cần chạy lệnh xuất trước.
 
-## Trạng thái mô hình
+## Kết quả
 
-Mô hình đang nằm trong app được huấn luyện bằng ảnh COCO128 làm hỏng **bằng mô phỏng**. Trên 15 ảnh test mô phỏng, PSNR
-trung bình tăng từ 19,94 lên 29,57 dB. Trên ảnh thật nó yếu hơn nhiều, gần như không có tác dụng với vân moiré và giọt nước:
+PSNR và SSIM trên tập test của từng bộ dữ liệu thật, đo bằng `evaluate_real.py`:
 
-| Tập test thật | Số ảnh | PSNR trước | PSNR sau |
+| Loại | Tập test | Số ảnh | PSNR trước | PSNR sau | SSIM trước | SSIM sau |
+|---|---|---|---|---|---|---|
+| Nhiễu | SIDD | 1280 | 23,66 | **36,44** | 0,333 | **0,872** |
+| Mưa nhẹ | Rain100L | 100 | 25,52 | **33,54** | 0,825 | **0,957** |
+| Mưa nặng | Rain100H | 100 | 12,13 | **26,37** | 0,349 | **0,822** |
+| Giọt nước | Raindrop (test_a) | 58 | 23,81 | **28,72** | 0,845 | **0,891** |
+| Vân moiré | TIP2018 (256×256) | 200 | 19,45 | **24,48** | 0,707 | **0,800** |
+
+mAP của YOLOv8n đo ngay trong app, trên 25 ảnh đi kèm:
+
+| | Trước | Sau | Ảnh sạch |
 |---|---|---|---|
-| SIDD | 1280 | 23,66 | 27,51 |
-| Rain100L | 100 | 25,52 | 28,50 |
-| Rain100H | 100 | 12,13 | 17,09 |
-| Raindrop (test_a) | 58 | 23,81 | 23,97 |
-| TIP2018 | 200 | 19,45 | 19,43 |
+| Box mAP@0.5 | 0,525 | **0,651** | 0,809 |
+| Box mAP@0.5:0.95 | 0,422 | **0,532** | 0,670 |
+| Mask mAP@0.5 | 0,511 | **0,677** | 0,757 |
+| Mask mAP@0.5:0.95 | 0,342 | **0,446** | 0,556 |
 
-Bản huấn luyện trên dữ liệu thật (`train_real.py`) đang được thực hiện.
+Cần biết khi đọc các số này:
 
-### Dữ liệu để huấn luyện trên ảnh thật
+- Nhãn tính mAP là kết quả của YOLOv8x-seg trên ảnh sạch, không phải do người gán, vì các bộ dữ liệu này không có nhãn vật thể.
+- Mỗi loại chỉ có 5 ảnh trong app nên mAP của từng loại dao động mạnh.
+- Vân moiré là loại yếu nhất, nhiều ảnh vẫn còn vân sau khi khôi phục.
+- App mới được thử trên máy ảo. Chế độ chạy hoàn toàn trên GPU cần OpenCL, máy ảo không có nên chưa kiểm tra được.
 
-Dữ liệu không nằm trong repo. Tải về `tape_pytorch/datasets/real_raw/` theo đúng tên thư mục, giải nén `testData.rar` vào
+Các điểm khác bài báo được liệt kê ở mục 4 của [HUONG_DAN_SU_DUNG.txt](HUONG_DAN_SU_DUNG.txt).
+
+## Huấn luyện lại
+
+Dữ liệu không nằm trong repo. Cần khoảng 50 GB ổ đĩa và khoảng 2 giờ trên GPU laptop 8 GB. Tải về `tape_pytorch/datasets/real_raw/` theo đúng tên thư mục, giải nén `testData.rar` vào
 `tip2018/extracted`, rồi chạy `python -m data.prepare_real` và `python -u train_real.py`.
 
 | Thư mục | File | Nguồn |
@@ -83,4 +98,4 @@ Bài báo dùng Rain200L và Rain200H. Trang tải gốc của hai bộ này kh�
 
 ## Giấy phép của thành phần bên ngoài
 
-YOLOv8 của Ultralytics dùng giấy phép AGPL-3.0. Ảnh test lấy từ COCO. Mỗi bộ dữ liệu có điều khoản riêng của tác giả.
+YOLOv8 của Ultralytics dùng giấy phép AGPL-3.0. Ảnh test lấy từ các bộ SIDD, Rain100L, Rain100H, Raindrop và TIP2018, mỗi bộ có điều khoản riêng của tác giả.

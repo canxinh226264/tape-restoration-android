@@ -25,6 +25,7 @@ from .prepare_real import RAW, ROOT, Zip, split_scenes, thumb
 from .real_test import rain_heavy, rain_light, raindrop, tip_native
 
 PER_TYPE = 5
+DEVICE = "cpu"
 TYPES = {
     "denoise_sidd": ("Nhiễu", "Nhiễu thật của camera điện thoại, bộ SIDD"),
     "derain_light_rain100l": ("Mưa nhẹ", "Vệt mưa thưa, bộ Rain100L"),
@@ -61,22 +62,33 @@ SOURCES = {
 }
 
 
+def outline(mask: np.ndarray, zoom: int = 4) -> list:
+    """Outline of the largest part of a mask, at most 80 points, normalised x, y, x, y, ...
+    It follows the outer edge of the pixels: a contour through pixel centres would come back 1 pixel too small when
+    the app fills it."""
+    h, w = mask.shape
+    big = cv2.resize(mask, None, fx=zoom, fy=zoom, interpolation=cv2.INTER_NEAREST)
+    contours, _ = cv2.findContours(big, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    if not contours:
+        return []
+    pts = max(contours, key=cv2.contourArea)[:, 0].astype(np.float32)
+    for eps in np.linspace(0.5, 6, 12) * zoom:
+        poly = cv2.approxPolyDP(pts[:, None], eps, True)[:, 0]
+        if len(poly) <= 80:
+            break
+    return [round(float(v), 5) for p in poly for v in ((p[0] + 0.5) / zoom / w, (p[1] + 0.5) / zoom / h)]
+
+
 def label(model, clean: np.ndarray) -> list:
     h, w = clean.shape[:2]
     r = model.predict(clean[..., ::-1], conf=0.5, iou=0.7, imgsz=640, retina_masks=True, verbose=False, device=DEVICE)[0]
     out = []
     for k, box in enumerate(r.boxes):
         x1, y1, x2, y2 = box.xyxy[0].tolist()
-        mask = r.masks.data[k].cpu().numpy().astype(np.uint8)
-        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
-        if not contours or (x2 - x1) * (y2 - y1) < 0.01 * w * h:
+        if (x2 - x1) * (y2 - y1) < 0.01 * w * h:
             continue
-        pts = max(contours, key=cv2.contourArea)[:, 0].astype(np.float32)  # one polygon per object, as in the app
-        for eps in np.linspace(0.5, 6, 12):
-            poly = cv2.approxPolyDP(pts[:, None], eps, True)[:, 0]
-            if len(poly) <= 80:
-                break
-        if len(poly) < 3:
+        poly = outline(r.masks.data[k].cpu().numpy().astype(np.uint8))
+        if len(poly) < 6:
             continue
         c = int(box.cls[0])
         out.append({
@@ -84,7 +96,7 @@ def label(model, clean: np.ndarray) -> list:
             "class_name": COCO_CLASSES[c],
             "confidence": round(float(box.conf[0]), 3),
             "bbox": [round(v, 4) for v in (x1 / w, y1 / h, x2 / w, y2 / h)],
-            "polygon": [round(float(v), 4) for p in poly for v in (p[0] / w, p[1] / h)],
+            "polygon": poly,
         })
     return out
 

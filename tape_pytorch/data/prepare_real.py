@@ -93,6 +93,29 @@ def open_bank(name: str):
     return [np.memmap(OUT / f"{name}_{k}.bin", dtype=np.uint8, mode="r").reshape(-1, P, P, 3) for k in ("deg", "clean")]
 
 
+class PatchFile:
+    """One bank file, read patch by patch. Random access through a memory map keeps every page it touched in the
+    process: with 21 GB of banks a long training run slowly used up the RAM of the whole PC."""
+
+    def __init__(self, path):
+        self.file = open(path, "rb", buffering=0)
+        self.count = Path(path).stat().st_size // (P * P * 3)
+
+    def __len__(self):
+        return self.count
+
+    def __getitem__(self, i: int) -> np.ndarray:
+        if not 0 <= i < self.count:
+            raise IndexError(i)
+        self.file.seek(i * P * P * 3)
+        return np.frombuffer(self.file.read(P * P * 3), np.uint8).reshape(P, P, 3)
+
+
+def open_patches(name: str):
+    """(degraded, clean) files of a bank. A file has one read position, so every thread must open its own."""
+    return [PatchFile(OUT / f"{name}_{k}.bin") for k in ("deg", "clean")]
+
+
 def split_scenes(items: list, scene_of: list, seed: int, count_val: int = VAL_PER_TASK):
     """Holds out about count_val items as whole scenes, so validation never shares a scene with training."""
     rng = np.random.default_rng(seed)
