@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#00696D</color>
+    <color name="on_primary">#FFFFFF</color>
+    <color name="primary_container">#CCE8E9</color>
+    <color name="on_primary_container">#002021</color>
+    <color name="background">#F4F7F7</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="outline">#BEC8C8</color>
+    <color name="text_primary">#161D1D</color>
+    <color name="text_secondary">#4A5454</color>
+    <color name="image_backdrop">#E3E9E9</color>
+    <!-- Meaning, always paired with a sign or a word -->
+    <color name="better">#1B6B32</color>
+    <color name="worse">#A3341C</color>
+</resources>

@@ -1,0 +1,37 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.yolo_cache/
+.keras_cache/
+
+# Data sets: download them again, see README
+tape_pytorch/datasets/
+
+# Weights: only the TAPE checkpoints are kept, YOLOv8 is downloaded by ultralytics
+tape_pytorch/*.pt
+tape_pytorch/*.onnx
+tape_pytorch/checkpoints/tape_stage1.pt
+tape_pytorch/checkpoints/real/last.*
+tape_pytorch/checkpoints/real/*.log
+# Same files as android_app/app/src/main/assets/models
+tape_pytorch/exported_models/
+
+# Android
+android_app/.gradle/
+android_app/.kotlin/
+android_app/.idea/
+android_app/build/
+android_app/app/build/
+android_app/local.properties
+*.jks
+*.keystore
+
+# The APK is attached to the GitHub release
+*.apk
+
+# Local settings
+.claude/
+.env*
+.DS_Store
+Thumbs.db

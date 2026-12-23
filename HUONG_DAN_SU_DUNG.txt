@@ -1,0 +1,121 @@
+HƯỚNG DẪN SỬ DỤNG
+App khôi phục ảnh TAPE + đánh giá bằng YOLO, chạy hoàn toàn trên Android (10.0 trở lên)
+================================================================================
+
+1. CÀI ĐẶT
+--------------------------------------------------------------------------------
+Chép TAPE_Restoration_YOLO.apk vào điện thoại, mở file và cho phép cài ứng dụng
+không rõ nguồn gốc. Hoặc cắm cáp USB rồi chạy:
+    adb install -r TAPE_Restoration_YOLO.apk
+Nếu máy đang có bản cài từ một máy tính khác và báo lỗi chữ ký, gỡ bản cũ rồi cài lại.
+App không cần Internet và không xin quyền nào.
+
+
+2. CÁCH DÙNG
+--------------------------------------------------------------------------------
+Tab "Khôi phục"
+  1. Chọn loại suy thoái: Nhiễu, Mưa nhẹ, Mưa nặng, Giọt nước hoặc Vân moiré.
+  2. Chọn 1 trong 3 ảnh test, hoặc nút "+" để lấy ảnh từ máy
+     (có thể chép thư mục test_images vào máy để thử).
+  3. Chọn nơi chạy mô hình:
+       Tự động    thử GPU, rồi GPU + CPU, cuối cùng là CPU
+       GPU        toàn bộ mô hình trên GPU
+       GPU + CPU  phần giải mã CNN trên GPU, phần còn lại trên CPU
+       CPU        toàn bộ trên CPU
+     Nếu máy không chạy được chế độ đã chọn, app tự chuyển sang CPU và ghi lý do.
+  4. Bấm "Khôi phục ảnh". Ảnh được chia thành các mảnh 256x256 chồng nhau 32 px, khôi
+     phục từng mảnh rồi ghép lại đúng kích thước ban đầu.
+  5. Kéo hoặc chạm vào ảnh để so sánh trước và sau. Bên dưới là PSNR, SSIM, thời gian,
+     số mảnh và nơi mô hình thật sự chạy.
+  6. "Lưu vào thư viện ảnh" lưu ảnh PNG vào Pictures/TAPE.
+  Ảnh có cạnh dài hơn 4096 px bị thu nhỏ cho vừa bộ nhớ, app có ghi rõ khi đó.
+
+Tab "Đánh giá YOLO"
+  Hai phép đo độc lập, mỗi phép dùng một mô hình YOLOv8n riêng:
+    "Đo mAP phát hiện đối tượng"   Box mAP  (object detection)
+    "Đo mAP phân vùng"             Mask mAP (segmentation)
+  Phần "Cả tập test" đo trên 15 ảnh, có bảng từng loại suy thoái và kết luận.
+  Phần "Ảnh đang chọn" vẽ kết quả YOLO lên ảnh trước và sau khôi phục.
+  Cột "Ảnh sạch" là mAP trên ảnh gốc chưa bị làm hỏng, dùng làm mốc so sánh.
+
+Tab "Tốc độ"
+  Bấm "Đo cả 3 tình huống": hoàn toàn trên GPU, một phần GPU, hoàn toàn trên CPU.
+  Mỗi tình huống chạy khởi động 5 lần rồi lấy trung bình 50 lần, in ngay trên app.
+  Số phép tính trên GPU và CPU được đo từ TFLite khi chạy. Tình huống nào máy không
+  chạy được thì app ghi lý do và thông báo gốc của TFLite.
+
+
+3. KẾT QUẢ ĐO
+--------------------------------------------------------------------------------
+Chất lượng khôi phục, trung bình 3 ảnh mỗi loại (dB, càng cao càng tốt):
+                 Trước    Sau      Tăng
+  Nhiễu          17.48    28.04    +10.56
+  Mưa nhẹ        22.54    33.59    +11.05
+  Mưa nặng       14.28    24.36    +10.09
+  Giọt nước      25.13    29.74     +4.61
+  Vân moiré      20.26    32.14    +11.88
+  Cả 15 ảnh      19.94    29.57     +9.64
+
+mAP đo trên app, cả 15 ảnh:
+                          Trước    Sau      Ảnh sạch
+  Box  mAP@0.5            0.435    0.566    0.789
+  Box  mAP@0.5:0.95       0.306    0.442    0.597
+  Mask mAP@0.5            0.339    0.607    0.650
+  Mask mAP@0.5:0.95       0.222    0.393    0.421
+  Khôi phục làm tăng mAP trên toàn tập. Riêng loại Giọt nước mAP giảm nhẹ
+  (Box mAP@0.5: 0.672 -> 0.595, Mask mAP@0.5: 0.770 -> 0.760).
+
+mAP tính theo cách của COCO: giữ mọi dự đoán có điểm từ 0.001, NMS IoU 0.7. Tính lại
+bằng PyTorch và Ultralytics trên máy tính (evaluate_tape.py), kết quả toàn tập lệch
+không quá 0.002 với Box mAP và 0.009 với Mask mAP.
+
+Tốc độ một mảnh 256x256 trên máy ảo Android 17 (chỉ để tham khảo, hãy đo lại trên
+điện thoại):
+  Hoàn toàn trên GPU     không chạy được, vì máy ảo không có OpenCL
+  Một phần GPU           187.0 ms   (42/399 phép tính, 62% khối lượng tính trên GPU)
+  Hoàn toàn trên CPU     268.1 ms
+  Máy ảo dùng driver ANGLE. Với driver OpenGL mặc định của máy ảo, cả hai tình huống
+  GPU đều không chạy được và app chuyển sang CPU.
+
+
+4. NHỮNG ĐIỂM CẦN NÓI RÕ KHI BÁO CÁO
+--------------------------------------------------------------------------------
+- Ảnh train và test là ảnh COCO128 được làm hỏng bằng mô phỏng, KHÔNG phải ảnh của
+  các bộ SIDD, Rain200L, Rain200H, Raindrop800, TIP2018. Tên các bộ này trong tên thư
+  mục chỉ cho biết loại suy thoái được mô phỏng theo bộ nào. Vì vậy không so trực tiếp
+  được PSNR ở trên với bảng kết quả trong bài báo.
+- Mô hình là bản rút gọn dựa trên ý tưởng của TAPE, không phải bản cài đặt nguyên gốc:
+    + Bài báo dùng mạng PLM (VGG19) để trích prior từ ảnh ngay cả khi khôi phục. Ở
+      đây prior là 64 vector đã học sẵn, VGG19 chỉ dùng trong lúc huấn luyện.
+    + Bài báo tinh chỉnh riêng cho từng tác vụ. Ở đây một mô hình dùng chung cho cả 5.
+    + Phần CNN ở đây có dạng U-Net, transformer chạy trên lưới 16x16.
+- YOLOv8n được huấn luyện trên COCO, và ảnh test cũng lấy từ COCO, nên giá trị mAP
+  tuyệt đối cao hơn thực tế. Phần so sánh trước và sau vẫn có ý nghĩa.
+- Tập test có 15 ảnh, mỗi loại 3 ảnh, nên số của từng loại dao động mạnh.
+- Mô hình xử lý tốt vệt mưa có kích thước giống lúc huấn luyện. Khi thử phóng to một
+  ảnh mưa gấp nhiều lần, vệt mưa gần như còn nguyên.
+- "Hoàn toàn trên GPU" cần điện thoại có OpenCL. Tình huống này chưa được chạy thử trên
+  điện thoại thật.
+
+
+5. THƯ MỤC
+--------------------------------------------------------------------------------
+  TAPE_Restoration_YOLO.apk   File cài đặt
+  test_images\                15 ảnh test (3 ảnh mỗi loại), ảnh sạch và nhãn COCO
+  android_app\                Mã nguồn Android (Kotlin, minSdk 29)
+  tape_pytorch\               Mã nguồn PyTorch: mô hình, huấn luyện, xuất TFLite, đánh giá
+  tape_pytorch\exported_models\   4 file TFLite FP32, đã đóng gói sẵn trong APK
+
+Bài báo: Liu và cộng sự, "TAPE: Task-Agnostic Prior Embedding for Image Restoration",
+ECCV 2022, arXiv:2203.06074.
+
+
+6. CHẠY LẠI PHẦN PYTHON (không bắt buộc)
+--------------------------------------------------------------------------------
+Mở PowerShell trong thư mục tape_pytorch:
+  Tạo dữ liệu            .venv\Scripts\python.exe -m data.prepare_dataset
+  Huấn luyện             .venv\Scripts\python.exe -u train_tape.py --stage1-epochs 20 --stage2-epochs 35
+  Xuất TFLite            .venv\Scripts\python.exe -u export_tflite.py
+  Đo PSNR và mAP         .venv\Scripts\python.exe -u evaluate_tape.py
+Sau khi xuất lại TFLite, chép các file trong exported_models vào
+android_app\app\src\main\assets\models rồi build lại app.

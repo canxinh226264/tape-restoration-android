@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TAPE – Khôi phục ảnh</string>
+    <string name="nav_restore">Khôi phục</string>
+    <string name="nav_evaluate">Đánh giá YOLO</string>
+    <string name="nav_benchmark">Tốc độ</string>
+</resources>

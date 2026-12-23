@@ -1,0 +1,50 @@
+{
+ "denoise_sidd": {
+  "images": 1280,
+  "psnr_before": 23.66238205843495,
+  "ssim_before": 0.33346901243563326,
+  "psnr_after": 27.513226233773345,
+  "ssim_after": 0.5106648670436741,
+  "share_worse": 0.0
+ },
+ "derain_light_rain100l": {
+  "images": 100,
+  "psnr_before": 25.523371415236788,
+  "ssim_before": 0.8248238010098723,
+  "psnr_after": 28.498635483912174,
+  "ssim_after": 0.8985513275059229,
+  "share_worse": 0.04
+ },
+ "derain_heavy_rain100h": {
+  "images": 100,
+  "psnr_before": 12.130634460017347,
+  "ssim_before": 0.3491642911586149,
+  "psnr_after": 17.088537881594842,
+  "ssim_after": 0.5703261490843533,
+  "share_worse": 0.0
+ },
+ "deraindrop_raindrop": {
+  "images": 58,
+  "psnr_before": 23.8099117183765,
+  "ssim_before": 0.8448948835112906,
+  "psnr_after": 23.967337497077743,
+  "ssim_after": 0.844107693033975,
+  "share_worse": 0.2413793103448276
+ },
+ "demoire_tip2018": {
+  "images": 200,
+  "psnr_before": 19.454553790547795,
+  "ssim_before": 0.7068150540173188,
+  "psnr_after": 19.427232195590804,
+  "ssim_after": 0.713693826236783,
+  "share_worse": 0.55
+ },
+ "demoire_native": {
+  "images": 200,
+  "psnr_before": 18.944684928342898,
+  "ssim_before": 0.613899251001119,
+  "psnr_after": 18.89360185388284,
+  "ssim_after": 0.6213212707020258,
+  "share_worse": 0.57
+ }
+}

@@ -1,0 +1,32 @@
+{
+  "denoise_sidd": {
+    "psnr_degraded": 17.476489977171372,
+    "psnr_restored": 28.03937090801807,
+    "gain_db": 10.562880930846699
+  },
+  "derain_light_rain200l": {
+    "psnr_degraded": 22.54017187839244,
+    "psnr_restored": 33.59302555442167,
+    "gain_db": 11.052853676029233
+  },
+  "derain_heavy_rain200h": {
+    "psnr_degraded": 14.275371959350744,
+    "psnr_restored": 24.36304752856998,
+    "gain_db": 10.087675569219234
+  },
+  "deraindrop_raindrop800": {
+    "psnr_degraded": 25.13155596407277,
+    "psnr_restored": 29.737042460786864,
+    "gain_db": 4.605486496714093
+  },
+  "demoire_tip2018": {
+    "psnr_degraded": 20.261835141692433,
+    "psnr_restored": 32.14159343377914,
+    "gain_db": 11.87975829208671
+  },
+  "overall": {
+    "psnr_degraded": 19.93708498413595,
+    "psnr_restored": 29.574815977115147,
+    "gain_db": 9.637730992979197
+  }
+}

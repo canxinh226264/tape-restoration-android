@@ -1,0 +1,34 @@
+[project]
+name = "tape-image-restoration"
+version = "1.0.0"
+description = "PyTorch re-implementation of TAPE (Task-Agnostic Prior Embedding for Image Restoration, ECCV 2022) with TFLite FP32 export and YOLO evaluation."
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "torch",
+    "torchvision",
+    "numpy<2.1",
+    "pillow",
+    "opencv-python-headless",
+    "scipy",
+    "tqdm",
+    "pyyaml",
+    "tensorflow",
+    "ultralytics",
+    "onnx",
+    "onnxslim",
+    "onnx2tf",
+    "sng4onnx",
+    "tf-keras",
+    "onnx-graphsurgeon>=0.6.1",
+    "onnxruntime>=1.32.0",
+    "lmdb>=3.0.0",
+]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu124" }
+torchvision = { index = "pytorch-cu124" }
+
+[[tool.uv.index]]
+name = "pytorch-cu124"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true
