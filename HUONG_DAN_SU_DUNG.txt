@@ -81,17 +81,23 @@ với Box mAP và 0.030 với Mask mAP, từng loại lệch không quá 0.042.
 
 Tốc độ một mảnh 256x256 (khởi động 5 lần, trung bình 50 lần, FP32), đo bằng tab "Tốc độ":
 
-  Điện thoại thật         Trung bình   So với CPU   Phép tính trên GPU   Nạp mô hình
-  Hoàn toàn trên GPU        63.4 ms    nhanh 7.2x   353/353              10.7 giây
-  Một phần GPU             226.2 ms    nhanh 2.0x    42/399              16.4 giây
-  Hoàn toàn trên CPU       457.4 ms    -               0/353             9 ms
+  Samsung SM-A566B (Galaxy A56 5G), Android 17, app 1.2.1
+                          Trung bình   So với CPU   Phép tính trên GPU
+  Hoàn toàn trên GPU        62.6 ms    nhanh 7.3x   353/353
+  Một phần GPU             226.8 ms    nhanh 2.0x    42/399
+  Hoàn toàn trên CPU       459.0 ms    -               0/353
   Kết quả của ba cách chạy lệch nhau dưới 0.00001 (thang 0-1).
-  Bảng này đo trên bản 1.2.0, bản này lần nào mở app cũng phải biên dịch lại mô hình cho
-  GPU nên nạp lâu. Từ bản 1.2.1, app lưu kết quả biên dịch vào máy, để chỉ lần đầu sau
-  khi cài hoặc cập nhật phải chờ, các lần sau đọc lại từ file. Thời gian nạp của bản 1.2.1 chưa
-  được đo trên điện thoại thật. Muốn đo, bấm "Đo cả 3 tình huống" hai lần rồi so dòng
-  "Thời gian nạp mô hình".
-  Ở lần phải chờ đó, một ảnh nhỏ (dưới khoảng 27 mảnh) chạy bằng CPU sẽ xong sớm hơn.
+
+  Thời gian nạp mô hình, cùng điện thoại:
+                          Bản 1.2.0    Bản 1.2.1
+  Hoàn toàn trên GPU      10.7 giây    0.2 giây (đọc lại bản đã biên dịch)
+  Một phần GPU            16.4 giây    8.5 giây (lần đầu, còn phải biên dịch)
+  Hoàn toàn trên CPU      9 ms         9 ms
+  Bản 1.2.0 lần nào mở app cũng biên dịch lại mô hình cho GPU. Bản 1.2.1 lưu kết quả biên
+  dịch vào máy, nên chỉ lần đầu của mỗi chế độ sau khi cài hoặc cập nhật phải chờ. Chế độ
+  một phần GPU ở các lần sau chưa được đo.
+  Ở lần phải chờ đó, một ảnh nhỏ (dưới khoảng 27 mảnh) chạy bằng CPU sẽ xong sớm hơn. Từ
+  lần sau, chế độ GPU nhanh hơn CPU ngay từ mảnh đầu tiên.
 
   Máy ảo Android 17       Trung bình
   Hoàn toàn trên GPU      không chạy được, vì máy ảo không có OpenCL

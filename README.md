@@ -70,15 +70,21 @@ mAP của YOLOv8n đo ngay trong app, trên 25 ảnh đi kèm:
 | Mask mAP@0.5 | 0,511 | **0,677** | 0,757 |
 | Mask mAP@0.5:0.95 | 0,342 | **0,446** | 0,556 |
 
-Thời gian xử lý một mảnh 256×256 trên điện thoại thật (khởi động 5 lần, trung bình 50 lần, FP32):
+Thời gian xử lý một mảnh 256×256 trên Samsung SM-A566B (Galaxy A56 5G), Android 17, app 1.2.1 (khởi động 5 lần, trung bình 50 lần, FP32):
 
-| Nơi chạy | Trung bình | So với CPU | Phép tính trên GPU | Nạp mô hình |
-|---|---|---|---|---|
-| Hoàn toàn trên GPU | **63,4 ms** | nhanh 7,2 lần | 353/353 | 10,7 giây |
-| Một phần trên GPU | 226,2 ms | nhanh 2,0 lần | 42/399 | 16,4 giây |
-| Hoàn toàn trên CPU | 457,4 ms | | 0/353 | 9 ms |
+| Nơi chạy | Trung bình | So với CPU | Phép tính trên GPU |
+|---|---|---|---|
+| Hoàn toàn trên GPU | **62,6 ms** | nhanh 7,3 lần | 353/353 |
+| Một phần trên GPU | 226,8 ms | nhanh 2,0 lần | 42/399 |
+| Hoàn toàn trên CPU | 459,0 ms | | 0/353 |
 
-Bảng này đo trên bản 1.2.0. Từ bản 1.2.1, app lưu mô hình đã biên dịch cho GPU vào máy, để chỉ lần đầu sau khi cài hoặc cập nhật phải chờ lâu. Thời gian nạp của bản 1.2.1 chưa được đo trên điện thoại thật.
+Thời gian nạp mô hình trên cùng điện thoại. Bản 1.2.1 lưu mô hình đã biên dịch cho GPU vào máy, nên chỉ lần đầu của mỗi chế độ sau khi cài hoặc cập nhật phải chờ lâu:
+
+| Nơi chạy | Bản 1.2.0 | Bản 1.2.1 |
+|---|---|---|
+| Hoàn toàn trên GPU | 10,7 giây | **0,2 giây** (đọc lại bản đã biên dịch) |
+| Một phần trên GPU | 16,4 giây | 8,5 giây (lần đầu, còn phải biên dịch) |
+| Hoàn toàn trên CPU | 9 ms | 9 ms |
 
 Cần biết khi đọc các số này:
 
