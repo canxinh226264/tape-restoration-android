@@ -91,7 +91,7 @@ class BenchmarkRunner(private val context: Context) {
 
     private fun failure(e: RuntimeException): BenchmarkResult.Failure {
         Log.w("BenchmarkRunner", "GPU case failed", e)
-        return BenchmarkResult.Failure(TapeSession.describeGpuError(e), e.message.orEmpty().trim())
+        return BenchmarkResult.Failure(TapeSession.describeGpuError(e), TapeSession.nativeMessage(e))
     }
 
     private fun readOutput(): FloatArray {

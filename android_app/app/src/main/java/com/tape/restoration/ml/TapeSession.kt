@@ -8,11 +8,13 @@ import org.tensorflow.lite.gpu.CompatibilityList
 import org.tensorflow.lite.gpu.GpuDelegate
 import org.tensorflow.lite.gpu.GpuDelegateFactory
 import java.io.Closeable
+import java.io.File
 import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.MappedByteBuffer
 import java.nio.channels.FileChannel
+import java.util.zip.CRC32
 
 enum class ComputeMode(val label: String) {
     AUTO("Tự động"),
@@ -53,6 +55,31 @@ fun floatBuffer(numFloats: Int): ByteBuffer =
 fun cpuThreads(): Int = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
 
 /**
+ * Compiling the model for the GPU takes 10 s or more on a phone, so the OpenCL backend of the delegate keeps the result
+ * on disk. It checks the driver version and compiles again when a file is missing or no longer fits. Android empties
+ * the code cache directory whenever the app or the system is updated.
+ */
+class GpuCache private constructor(val dir: File, val token: String) {
+    private val files get() = dir.listFiles().orEmpty().filter { it.name.startsWith(token) }
+
+    val exists get() = files.isNotEmpty()
+
+    fun delete() = files.forEach { it.delete() }
+
+    companion object {
+        /** The delegate gives up on OpenCL when it cannot write its file, so do without a cache on a full disk. */
+        private const val MIN_FREE_BYTES = 200L * 1024 * 1024
+
+        fun of(context: Context, model: MappedByteBuffer): GpuCache? {
+            val dir = File(context.codeCacheDir, "tape_gpu")
+            if (!(dir.isDirectory || dir.mkdirs()) || dir.usableSpace < MIN_FREE_BYTES) return null
+            val checksum = CRC32().apply { update(model.duplicate()) }.value // changes with every new model
+            return GpuCache(dir, "tape_%08x".format(checksum))
+        }
+    }
+}
+
+/**
  * One loaded TAPE model (FP32, NHWC [1, 256, 256, 3] -> same shape).
  *
  * The GPU delegate must run on the thread that created it (enforced by its OpenGL backend), so a
@@ -90,22 +117,40 @@ class TapeSession private constructor(
             return TapeSession(Interpreter(model, cpuOptions(xnnpack = true)), null, Placement(total, 0))
         }
 
+        /** False when the next [openGpu] has to compile the model for this phone first, which takes a while. */
+        fun isCompiledForGpu(context: Context, partial: Boolean): Boolean =
+            GpuCache.of(context, loadAssetModel(context, if (partial) MODEL_PARTIAL else MODEL_FULL))?.exists == true
+
         /** @throws RuntimeException when the GPU delegate cannot run the model on this device. */
         fun openGpu(context: Context, partial: Boolean): TapeSession {
             val model = loadAssetModel(context, if (partial) MODEL_PARTIAL else MODEL_FULL)
+            val cache = GpuCache.of(context, model)
+            return try {
+                openGpu(model, cache)
+            } catch (e: RuntimeException) {
+                // Only a phone that got as far as writing a cache file can have failed because of it.
+                if (cache?.exists != true) throw e
+                Log.w(TAG, "GPU open failed with the cache, compiling again without it", e)
+                cache.delete()
+                openGpu(model, cache = null)
+            }
+        }
+
+        private fun openGpu(model: MappedByteBuffer, cache: GpuCache?): TapeSession {
             val total = countOps(model)
 
             // XNNPACK off: every node left next to the single GPU node is then exactly one CPU op.
-            val measured = openWithDelegate(model, xnnpack = false) { interpreter ->
+            val measured = openWithDelegate(model, cache, xnnpack = false) { interpreter ->
                 val planLength = ExecutionPlan.length(interpreter)
                 Placement(total, gpuOps = if (planLength < total) total - planLength + 1 else 0)
             }
             check(measured.placement.gpuOps > 0) { "GPU delegate không nhận op nào của mô hình" }
             if (measured.placement.cpuOps == 0) return measured
 
-            // CPU leftovers exist: reopen with XNNPACK so they are not timed on slow kernels.
+            // CPU leftovers exist: reopen with XNNPACK so they are not timed on slow kernels. The GPU part is the
+            // same, so this second open takes it from the cache.
             measured.close()
-            return openWithDelegate(model, xnnpack = true) { measured.placement }
+            return openWithDelegate(model, cache, xnnpack = true) { measured.placement }
         }
 
         /** Opens the requested mode and falls back to the CPU instead of failing. */
@@ -130,10 +175,11 @@ class TapeSession private constructor(
 
         private inline fun openWithDelegate(
             model: MappedByteBuffer,
+            cache: GpuCache?,
             xnnpack: Boolean,
             placement: (Interpreter) -> Placement
         ): TapeSession {
-            val delegate = GpuDelegate(gpuOptions())
+            val delegate = GpuDelegate(gpuOptions(cache))
             try {
                 val interpreter = Interpreter(model, cpuOptions(xnnpack).addDelegate(delegate))
                 return TapeSession(interpreter, delegate, placement(interpreter))
@@ -143,13 +189,14 @@ class TapeSession private constructor(
             }
         }
 
-        private fun gpuOptions(): GpuDelegateFactory.Options {
+        private fun gpuOptions(cache: GpuCache?): GpuDelegateFactory.Options {
             val compat = CompatibilityList()
             val options =
                 if (compat.isDelegateSupportedOnThisDevice) compat.bestOptionsForThisDevice else GpuDelegate.Options()
             compat.close()
             options.setPrecisionLossAllowed(false) // stay in FP32, no silent FP16
             options.setInferencePreference(GpuDelegateFactory.Options.INFERENCE_PREFERENCE_SUSTAINED_SPEED)
+            if (cache != null) options.setSerializationParams(cache.dir.path, cache.token)
             return options
         }
 
@@ -159,9 +206,20 @@ class TapeSession private constructor(
         private fun countOps(model: MappedByteBuffer): Int =
             Interpreter(model, cpuOptions(xnnpack = false)).use { ExecutionPlan.length(it) }
 
+        private val CACHE_MISS = Regex("File \\S+ couldn't be opened for reading: [^\n]*\n?")
+
+        /**
+         * TFLite's own message without the note that nothing was cached yet, which is normal and not the reason of a
+         * failure. The note also pushes the end of the message out of TFLite's 500-character buffer: drop the line it cut.
+         */
+        fun nativeMessage(e: Throwable): String {
+            val text = e.message.orEmpty()
+            return if (CACHE_MISS in text) text.replace(CACHE_MISS, "").substringBeforeLast('\n') else text
+        }
+
         /** One readable sentence; the full native message goes to the log and the benchmark tab. */
         fun describeGpuError(e: Throwable): String {
-            val text = e.message.orEmpty()
+            val text = nativeMessage(e)
             if ("OpenCL" in text) return "Máy không có OpenCL, còn OpenGL ES thiếu phép tính mà mô hình này cần"
             return "GPU delegate báo lỗi: " + (text.lineSequence().firstOrNull()?.take(160) ?: e.javaClass.simpleName)
         }

@@ -79,13 +79,26 @@ mAP tính theo cách của COCO: giữ mọi dự đoán có điểm từ 0.001,
 bằng Ultralytics trên máy tính (evaluate_tape.py), kết quả toàn tập lệch không quá 0.005
 với Box mAP và 0.030 với Mask mAP, từng loại lệch không quá 0.042.
 
-Tốc độ một mảnh 256x256 trên máy ảo Android 17 (chỉ để tham khảo, hãy đo lại trên
-điện thoại):
-  Hoàn toàn trên GPU     không chạy được, vì máy ảo không có OpenCL
-  Một phần GPU           142.2 ms   (42/399 phép tính, 62% khối lượng tính trên GPU)
-  Hoàn toàn trên CPU     204.0 ms
-  Máy ảo dùng driver ANGLE. Với driver OpenGL mặc định của máy ảo, cả hai tình huống
-  GPU đều không chạy được và app chuyển sang CPU.
+Tốc độ một mảnh 256x256 (khởi động 5 lần, trung bình 50 lần, FP32), đo bằng tab "Tốc độ":
+
+  Điện thoại thật         Trung bình   So với CPU   Phép tính trên GPU   Nạp mô hình
+  Hoàn toàn trên GPU        63.4 ms    nhanh 7.2x   353/353              10.7 giây
+  Một phần GPU             226.2 ms    nhanh 2.0x    42/399              16.4 giây
+  Hoàn toàn trên CPU       457.4 ms    -               0/353             9 ms
+  Kết quả của ba cách chạy lệch nhau dưới 0.00001 (thang 0-1).
+  Bảng này đo trên bản 1.2.0, bản này lần nào mở app cũng phải biên dịch lại mô hình cho
+  GPU nên nạp lâu. Từ bản 1.2.1, app lưu kết quả biên dịch vào máy, để chỉ lần đầu sau
+  khi cài hoặc cập nhật phải chờ, các lần sau đọc lại từ file. Thời gian nạp của bản 1.2.1 chưa
+  được đo trên điện thoại thật. Muốn đo, bấm "Đo cả 3 tình huống" hai lần rồi so dòng
+  "Thời gian nạp mô hình".
+  Ở lần phải chờ đó, một ảnh nhỏ (dưới khoảng 27 mảnh) chạy bằng CPU sẽ xong sớm hơn.
+
+  Máy ảo Android 17       Trung bình
+  Hoàn toàn trên GPU      không chạy được, vì máy ảo không có OpenCL
+  Một phần GPU            142.2 ms (dùng driver ANGLE)
+  Hoàn toàn trên CPU      204.0 ms
+  Hai lần đo này cho thấy app xử lý được cả ba tình huống của đề: chạy hết trên GPU, chạy
+  một phần, và không chạy được trên GPU thì tự chuyển sang CPU.
 
 
 4. NHỮNG ĐIỂM CẦN NÓI RÕ KHI BÁO CÁO
@@ -121,8 +134,8 @@ Tốc độ một mảnh 256x256 trên máy ảo Android 17 (chỉ để tham kh
     + Phần CNN ở đây có dạng U-Net, transformer chạy trên lưới 16x16.
 - Vân moiré là loại yếu nhất: màu và độ sáng được kéo về gần ảnh gốc, nhưng nhiều ảnh vẫn
   còn vân.
-- "Hoàn toàn trên GPU" cần điện thoại có OpenCL. Tình huống này chưa được chạy thử trên
-  điện thoại thật.
+- "Hoàn toàn trên GPU" cần điện thoại có OpenCL. Tốc độ mới được đo trên một điện thoại,
+  máy khác sẽ cho số khác.
 
 
 5. THƯ MỤC

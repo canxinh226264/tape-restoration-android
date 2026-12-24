@@ -70,12 +70,22 @@ mAP của YOLOv8n đo ngay trong app, trên 25 ảnh đi kèm:
 | Mask mAP@0.5 | 0,511 | **0,677** | 0,757 |
 | Mask mAP@0.5:0.95 | 0,342 | **0,446** | 0,556 |
 
+Thời gian xử lý một mảnh 256×256 trên điện thoại thật (khởi động 5 lần, trung bình 50 lần, FP32):
+
+| Nơi chạy | Trung bình | So với CPU | Phép tính trên GPU | Nạp mô hình |
+|---|---|---|---|---|
+| Hoàn toàn trên GPU | **63,4 ms** | nhanh 7,2 lần | 353/353 | 10,7 giây |
+| Một phần trên GPU | 226,2 ms | nhanh 2,0 lần | 42/399 | 16,4 giây |
+| Hoàn toàn trên CPU | 457,4 ms | | 0/353 | 9 ms |
+
+Bảng này đo trên bản 1.2.0. Từ bản 1.2.1, app lưu mô hình đã biên dịch cho GPU vào máy, để chỉ lần đầu sau khi cài hoặc cập nhật phải chờ lâu. Thời gian nạp của bản 1.2.1 chưa được đo trên điện thoại thật.
+
 Cần biết khi đọc các số này:
 
 - Nhãn tính mAP là kết quả của YOLOv8x-seg trên ảnh sạch, không phải do người gán, vì các bộ dữ liệu này không có nhãn vật thể.
 - Mỗi loại chỉ có 5 ảnh trong app nên mAP của từng loại dao động mạnh.
 - Vân moiré là loại yếu nhất, nhiều ảnh vẫn còn vân sau khi khôi phục.
-- App mới được thử trên máy ảo. Chế độ chạy hoàn toàn trên GPU cần OpenCL, máy ảo không có nên chưa kiểm tra được.
+- Tốc độ mới được đo trên một điện thoại. Chạy hoàn toàn trên GPU cần máy có OpenCL.
 
 Các điểm khác bài báo được liệt kê ở mục 4 của [HUONG_DAN_SU_DUNG.txt](HUONG_DAN_SU_DUNG.txt).
 

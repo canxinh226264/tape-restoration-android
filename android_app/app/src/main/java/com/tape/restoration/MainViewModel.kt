@@ -21,6 +21,7 @@ import com.tape.restoration.ml.MapEvaluator
 import com.tape.restoration.ml.MapScore
 import com.tape.restoration.ml.RestoreResult
 import com.tape.restoration.ml.TapeRestorer
+import com.tape.restoration.ml.TapeSession
 import com.tape.restoration.ml.YoloEngine
 import com.tape.restoration.ml.YoloOutput
 import com.tape.restoration.ml.YoloOverlay
@@ -250,6 +251,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         for (case in cases) {
             _state.update { it.copy(benchmark = it.benchmark - case) }
             report("${case.title}: đang nạp mô hình")
+            if (case != BenchmarkCase.CPU) {
+                reportFirstGpuLoad("${case.title}: đang nạp mô hình", partial = case == BenchmarkCase.PARTIAL_GPU)
+            }
             val result = benchmarkRunner.run(case) { phase, done, total ->
                 ensureActive()
                 report("${case.title}: ${phase.lowercase()} ${done + 1}/$total", done, total)
@@ -295,6 +299,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun CoroutineScope.restoreSource(source: SourceImage): RestoreOutcome {
         val mode = state.value.mode
+        if (mode != ComputeMode.CPU) reportFirstGpuLoad("Đang nạp mô hình TAPE", partial = mode == ComputeMode.PARTIAL_GPU)
         val result = restorer.restore(source.bitmap, mode) { done, total ->
             ensureActive()
             report("Đang khôi phục: mảnh $done/$total", done, total)
@@ -324,6 +329,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun match(task: YoloTask, out: YoloOutput, item: TestImageItem, bitmap: Bitmap) =
         MapEvaluator.evaluate(task, out.predictions, item.annotations, bitmap.width, bitmap.height)
+
+    private fun reportFirstGpuLoad(title: String, partial: Boolean) {
+        if (!TapeSession.isCompiledForGpu(getApplication<Application>(), partial)) report("$title, lần đầu trên GPU có thể mất hơn 10 giây")
+    }
 
     private fun report(title: String, done: Int = 0, total: Int = 0) =
         _state.update { it.copy(job = JobStatus(title, done, total)) }
